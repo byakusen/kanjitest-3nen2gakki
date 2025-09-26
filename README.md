@@ -1,0 +1,1 @@
+# kanjitest-3nen2gakki
