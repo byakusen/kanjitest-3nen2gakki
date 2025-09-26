@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>まとめテスト用フラッシュカード｜全項目↔20枚ランダム（読み対応）＋出題項目＋誤答復習＋次回NG自動チェック</title>
+<style>
+  :root{ --bg:#0f172a; --panel:#111827ee; --card:#0b1220; --muted:#94a3b8; --text:#e5e7eb; --accent:#38bdf8; --good:#22c55e; --bad:#ef4444; --warn:#f59e0b; --shadow:0 10px 30px rgba(0,0,0,.35); --radius:18px; }
+  *{box-sizing:border-box} html,body{height:100%}
+  /* 上寄せ固定（縦位置が揃う） */
+  body{
+    margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,"Hiragino Kaku Gothic ProN",Meiryo,sans-serif;
+    background:radial-gradient(1200px 800px at 80% -10%, #1e293b 0%, var(--bg) 60%);
+    color:var(--text); display:flex; align-items:flex-start; justify-content:center; padding:24px 20px 32px;
+  }
+  .app{ width:min(1200px,100%); }
+  header{display:grid; gap:10px; margin-bottom:8px}
+  header h1{font-size:20px; font-weight:700; margin:0}
+  .topbar{display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap}
+  .group{background:var(--panel); border:1px solid #1f2937; padding:8px 10px; border-radius:14px; display:flex; align-items:center; gap:10px}
+  .btn{padding:10px 14px; border-radius:12px; border:1px solid #374151; background:#0b1220; color:#e5e7eb; cursor:pointer; font-weight:600}
+  .btn:disabled{opacity:.5; cursor:not-allowed}
+  .primary{background:linear-gradient(180deg,#38bdf8,#0284c7); color:black; border:none}
+  .good{background:linear-gradient(180deg,#22c55e,#15803d); border:none; color:#062b18}
+  .bad{background:linear-gradient(180deg,#ef4444,#b91c1c); border:none; color:#2b0a0a}
+  .warn{background:linear-gradient(180deg,#f59e0b,#b45309); border:none; color:#1a0e00}
+  .chip{display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; background:#0b1220; border:1px solid #334155; color:#cbd5e1}
+
+  /* セット切替バー（固定） */
+  .toolbar{height:58px; display:flex; align-items:center; justify-content:center; margin:6px 0 10px;}
+  .setbar{display:flex; gap:8px; align-items:center; justify-content:center;}
+  .setbtn{padding:10px 12px; border-radius:12px; background:#0b1220; border:1px solid #334155; cursor:pointer; font-weight:700; min-width:120px; text-align:center; line-height:1;}
+  .setbtn[aria-current="true"]{background:linear-gradient(180deg,#22d3ee,#38bdf8); color:black; border:none}
+
+  .board{display:grid; grid-template-columns:1fr 420px; gap:18px; align-items:start; margin-top:8px}
+  @media (max-width:900px){ .board{grid-template-columns:1fr} }
+
+  .card{ background:linear-gradient(180deg,#0b1220,#0a0f1a); border:1px solid #1f2937; border-radius:var(--radius); padding:24px; box-shadow:var(--shadow); position:relative; display:flex; align-items:center; justify-content:center; min-height:340px; perspective:1000px; }
+  .inner{position:relative; width:100%; height:100%; transform-style:preserve-3d; transition: transform .5s cubic-bezier(.2,.8,.2,1)}
+  .card[data-flipped="true"] .inner{transform: rotateY(180deg)}
+  .face{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; backface-visibility:hidden; border-radius:var(--radius)}
+  .front,.back{padding:20px}
+  .sub{color:var(--muted); font-size:14px; letter-spacing:.08em; text-transform:uppercase; margin-bottom:10px; text-align:center}
+  .front h2,.back h2{font-size:clamp(28px, 6.5vw, 64px); text-align:center; margin:0; line-height:1.25}
+  .back{transform: rotateY(180deg)}
+
+  .panel{background:var(--panel); border:1px solid #1f2937; border-radius:var(--radius); padding:16px; box-shadow:var(--shadow)}
+  .row{display:flex; align-items:center; justify-content:space-between; gap:10px; margin:8px 0}
+  .progress{height:10px; background:#0b1220; border:1px solid #1f2937; border-radius:999px; overflow:hidden}
+  .bar{height:100%; width:0%; background:linear-gradient(90deg,var(--accent),#22d3ee)}
+  .stat{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:8px}
+  .pill{border:1px solid #374151; background:#0b1220; padding:10px 12px; border-radius:12px; text-align:center}
+  .pill strong{display:block; font-size:18px}
+  .note{color:#94a3b8; font-size:13px}
+
+  /* 出題項目（右パネルの最下部） */
+  .checkWrap{margin-top:12px;}
+  .checkpanel{margin-top:8px; background:#0b1220; border:1px solid #334155; border-radius:12px; padding:10px; max-height:260px; overflow:auto}
+  .item{display:flex; align-items:center; gap:8px; padding:6px 4px; border-bottom:1px dashed #1f2937}
+  .item:last-child{border-bottom:none}
+  .item label{display:flex; gap:8px; align-items:baseline; width:100%}
+  .item small{color:#94a3b8}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>まとめテスト用フラッシュカード（テスト→誤答復習）</h1>
+    <div class="topbar">
+      <div class="group">
+        <span id="phase" class="chip">待機中</span>
+        <span id="currentSetName">現在：—</span>
+      </div>
+      <div class="group">
+        <button class="btn primary" id="startBtn">テスト開始 / リセット</button>
+        <button class="btn" id="revealBtn" disabled>答えを表示 <span style="opacity:.7">Space</span></button>
+        <button class="btn good" id="okBtn" disabled>OK <span style="opacity:.7">O</span></button>
+        <button class="btn bad" id="ngBtn" disabled>NG <span style="opacity:.7">X</span></button>
+      </div>
+    </div>
+  </header>
+
+  <!-- セット切替（固定） -->
+  <div class="toolbar"><div class="setbar" id="setBar"></div></div>
+
+  <div class="board">
+    <section class="card" id="card" aria-live="polite">
+      <div class="inner">
+        <div class="face front"><div><div class="sub">表</div><h2 id="question">上のボタンでセットを選び、「テスト開始」を押してください。</h2></div></div>
+        <div class="face back"><div><div class="sub">裏</div><h2 id="answer">—</h2></div></div>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <div class="row"><strong>進捗</strong> <span id="count">0 / 0</span></div>
+      <div class="progress"><div class="bar" id="bar"></div></div>
+      <div class="stat">
+        <div class="pill"><span>OK</span><strong id="okC">0</strong></div>
+        <div class="pill"><span>NG</span><strong id="ngC">0</strong></div>
+      </div>
+
+      <div class="row"><strong>タイマー</strong> <span id="timer">00:00.0</span></div>
+      <div class="row">
+        <button class="btn" id="pauseBtn" disabled>一時停止</button>
+        <span class="note">開始で自動スタート／完了で停止</span>
+      </div>
+
+      <!-- 出題モード：全セットで全項目↔20枚ランダム -->
+      <div class="row" style="margin-top:6px">
+        <strong>出題モード</strong>
+        <span id="modeChip" class="chip">全項目</span>
+      </div>
+      <div class="row" style="gap:8px">
+        <button class="btn warn" id="randomBtn">20枚ランダムに切替</button>
+        <span class="note">※チェックされた項目の中から抽選。チェックが20件未満ならその分だけ出題。</span>
+      </div>
+
+      <!-- 出題項目（チェックリスト：全セット対応） -->
+      <div class="checkWrap" id="checkWrap">
+        <div class="row" style="gap:8px; flex-wrap:wrap">
+          <strong>出題項目</strong>
+          <span class="chip" id="selCount">0 選択</span>
+        </div>
+        <div class="row" style="gap:8px; flex-wrap:wrap">
+          <button class="btn" id="selectAllBtn">全選択</button>
+          <button class="btn" id="clearAllBtn">全解除</button>
+        </div>
+        <div class="checkpanel" id="checkList"></div>
+        <p class="note">※前回1周目の誤答は、次回このリストに自動チェック（1回限り）。</p>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script>
+(function(){
+  const $  = s => document.querySelector(s);
+  const $$ = s => Array.from(document.querySelectorAll(s));
+  const shuffle = arr => arr.sort(()=>Math.random()-0.5);
+
+  // ===== データ =====
+  const SETS = {
+    "漢字：前半": [
+      {front:"すすむ",back:"進む"},{front:"まん中",back:"真ん中"},{front:"たすける",back:"助ける"},{front:"かつ",back:"勝つ"},
+      {front:"ね（っこ）",back:"根"},{front:"やく（わり）",back:"役"},{front:"おとす",back:"落とす"},{front:"き物",back:"着物"},
+      {front:"なげる",back:"投げる"},{front:"一ちょう目",back:"一丁目"},{front:"本や",back:"本屋"},{front:"まける",back:"負ける"},
+      {front:"ばける",back:"化ける"},{front:"気きゅう",back:"気球"},{front:"おくる",back:"送る"},{front:"くぎる",back:"区切る"},
+      {front:"うつ",back:"打つ"},{front:"都道府けん",back:"都道府県"},{front:"てつ（ぼう）",back:"鉄"},{front:"きゃく",back:"客"},
+      {front:"せい理（せいとん）",back:"整理"},{front:"しゅ人公",back:"主人公"},{front:"び術品",back:"美術品"},
+      {front:"（体そう）ふく",back:"服"},{front:"むかし",back:"昔"},{front:"はこぶ",back:"運ぶ"},{front:"通学ろ",back:"通学路"},
+      {front:"気おん",back:"気温"},{front:"入いん",back:"入院"},{front:"に物",back:"荷物"},{front:"太よう",back:"太陽"},
+      {front:"しょう防車",back:"消防車"},{front:"りょう手",back:"両手"},{front:"（りんごの）かわ",back:"皮"},
+      {front:"かるい",back:"軽い"},{front:"うける",back:"受ける"},{front:"絵のぐ",back:"絵の具"},{front:"何ど",back:"何度"},
+      {front:"みじかい",back:"短い"},
+    ],
+    "読み：前半": [
+      {front:"落葉",back:"らくよう"},{front:"丸太",back:"まるた"},{front:"真っ青",back:"まっさお"},{front:"化石",back:"かせき"},
+      {front:"町内",back:"ちょうない"},{front:"部屋",back:"へや"},{front:"美しい",back:"うつくしい"},{front:"真っ赤",back:"まっか"},
+      {front:"勝負",back:"しょうぶ"},{front:"合唱曲",back:"がっしょうきょく"},{front:"着る",back:"きる"},{front:"投書",back:"とうしょ"},
+      {front:"真面目",back:"まじめ"},{front:"消す",back:"けす"},{front:"助言",back:"じょげん"},{front:"円い",back:"まるい"},
+      {front:"野球",back:"やきゅう"},{front:"進行",back:"しんこう"},{front:"通う",back:"かよう"},{front:"整える",back:"ととのえる"},
+      {front:"打者",back:"だしゃ"},{front:"楽",back:"らく"},{front:"運動会",back:"うんどうかい"},{front:"温かい",back:"あたたかい"},
+      {front:"消える",back:"きえる"},{front:"村長",back:"そんちょう"},{front:"文ぼう具",back:"ぶんぼうぐ"},{front:"市役所",back:"しやくしょ"},
+    ],
+    "漢字：後半": [
+      {front:"やく場",back:"役場"},{front:"まける",back:"負ける"},{front:"ね元",back:"根元"},{front:"ばける",back:"化ける"},
+      {front:"き物",back:"着物"},{front:"けし（ゴム）",back:"消し"},{front:"うける",back:"受ける"},{front:"かって",back:"勝手"},
+      {front:"すすむ",back:"進む"},{front:"たすける",back:"助ける"},{front:"しゅ語",back:"主語"},{front:"まん中",back:"真ん中"},
+      {front:"くぎる",back:"区切る"},{front:"とう書",back:"投書"},{front:"（りんごの）かわ",back:"皮"},{front:"きゃく室",back:"客室"},
+      {front:"おくる",back:"送る"},{front:"だ者",back:"打者"},{front:"野きゅう",back:"野球"},{front:"魚や",back:"魚屋"},
+      {front:"入いん",back:"入院"},{front:"に物",back:"荷物"},{front:"けん立",back:"県立"},{front:"てつ道",back:"鉄道"},
+      {front:"おとす",back:"落とす"},{front:"一ちょう目",back:"一丁目"},{front:"しん海",back:"深海"},{front:"へい気",back:"平気"},
+      {front:"りゅう星",back:"流星"},{front:"みじかい",back:"短い"},{front:"び術",back:"美術"},{front:"いん食店",back:"飲食店"},
+      {front:"（犬の）はな",back:"鼻"},{front:"わ室",back:"和室"},{front:"かるい",back:"軽い"},{front:"線ろ",back:"線路"},
+      {front:"（体そう）ふく",back:"服"},{front:"時だい",back:"時代"},{front:"太よう",back:"太陽"},{front:"はこぶ",back:"運ぶ"},
+      {front:"今ど",back:"今度"},{front:"りょう親",back:"両親"},{front:"けんきゅう",back:"研究"},{front:"ととのえる",back:"整える"},
+      {front:"気おん",back:"気温"},{front:"ぎん色",back:"銀色"},{front:"じょう馬",back:"乗馬"},{front:"しょく物",back:"植物"},
+      {front:"むかし",back:"昔"},{front:"すみ火",back:"炭火"},{front:"（ひとさし）ゆび",back:"指"},{front:"絵のぐ",back:"絵の具"},
+    ],
+  };
+
+  // ===== UI参照 =====
+  const setBar = $('#setBar');
+  const els = {
+    q: $('#question'), a: $('#answer'),
+    reveal: $('#revealBtn'), ok: $('#okBtn'), ng: $('#ngBtn'),
+    timer: $('#timer'), pause: $('#pauseBtn'),
+    count: $('#count'), okC: $('#okC'), ngC: $('#ngC'), bar: $('#bar'),
+    randomBtn: $('#randomBtn'),
+    checkList: $('#checkList'), selCount: $('#selCount'),
+    card: document.getElementById('card'),
+  };
+
+  // ===== セット切替（固定バー） =====
+  const setNames = Object.keys(SETS);
+  let currentSet = setNames[1]; // 既定は「読み：前半」
+  setNames.forEach((name)=>{
+    const b = document.createElement('button');
+    b.className = 'setbtn'; b.textContent = name;
+    if(name===currentSet) b.setAttribute('aria-current','true');
+    b.addEventListener('click', ()=>{
+      if(currentSet===name) return;
+      currentSet = name;
+      document.querySelectorAll('.setbtn[aria-current="true"]').forEach(x=>x.removeAttribute('aria-current'));
+      b.setAttribute('aria-current','true');
+      document.getElementById('currentSetName').textContent = `現在：${name}`;
+      updateModeUI();
+      buildChecklist(true);   // 保存があれば適用
+      resetAllUI();
+    });
+    setBar.appendChild(b);
+  });
+  document.getElementById('currentSetName').textContent = `現在：${currentSet}`;
+
+  // ===== 出題モード：全セットで 全項目 / 20枚ランダム =====
+  let mode = 'all'; // 'all' | 'rand20'
+  function updateModeUI(){
+    const effective = mode;
+    document.getElementById('modeChip').textContent = (effective==='rand20') ? '20枚ランダム' : '全項目';
+    els.randomBtn.textContent = (effective==='rand20') ? '全項目に戻す' : '20枚ランダムに切替';
+    els.randomBtn.disabled = false; // 全セットで使用可
+  }
+  updateModeUI();
+  els.randomBtn.addEventListener('click', ()=>{
+    mode = (mode==='all') ? 'rand20' : 'all';
+    updateModeUI();
+  });
+
+  // ===== 出題項目（チェック：全セット対応）=====
+  function getSetKey(name){ return `kc_lastWrongFirstPass_${name}`; } // localStorage key（1回だけ反映）
+  function saveWrongFirstPass(name, backs){ try{ localStorage.setItem(getSetKey(name), JSON.stringify(backs)); }catch(e){} }
+  function pullSavedWrongFirstPass(name){
+    try{
+      const raw = localStorage.getItem(getSetKey(name));
+      if(!raw) return null;
+      localStorage.removeItem(getSetKey(name)); // 1回で消費
+      return JSON.parse(raw);
+    }catch(e){ return null; }
+  }
+
+  function buildChecklist(applySaved=false){
+    els.checkList.innerHTML = ''; els.selCount.textContent = '0 選択';
+    const data = SETS[currentSet];
+
+    data.forEach((item, idx)=>{
+      const row = document.createElement('div');
+      row.className = 'item';
+      row.innerHTML = `<label>
+        <input type="checkbox" class="chk" data-idx="${idx}" checked>
+        <span>${item.front}</span><small>→ ${item.back}</small>
+      </label>`;
+      els.checkList.appendChild(row);
+    });
+
+    // 前回1周目のNGだけを自動チェック（1回限り）
+    if(applySaved){
+      const backs = pullSavedWrongFirstPass(currentSet);
+      if(Array.isArray(backs) && backs.length){
+        $$('.chk').forEach(c=>c.checked=false);
+        const backToIdx = new Map(data.map((it,i)=>[it.back, i]));
+        backs.forEach(b=>{ const i=backToIdx.get(b); if(i!=null){ const el=$(`.chk[data-idx="${i}"]`); if(el) el.checked=true; }});
+        toast(`前回の誤答 ${backs.length} 件を出題項目に反映しました`);
+      }
+    }
+    updateSelCount();
+  }
+  function getCheckedIndices(){ return Array.from(document.querySelectorAll('.chk:checked')).map(c=>parseInt(c.dataset.idx,10)); }
+  function updateSelCount(){ els.selCount.textContent = `${getCheckedIndices().length} 選択`; }
+  buildChecklist(true);
+
+  $('#checkList').addEventListener('change', e=>{ if(e.target.classList.contains('chk')) updateSelCount(); });
+  $('#selectAllBtn').addEventListener('click', ()=>{ document.querySelectorAll('.chk').forEach(c=>c.checked=true); updateSelCount(); });
+  $('#clearAllBtn').addEventListener('click', ()=>{ document.querySelectorAll('.chk').forEach(c=>c.checked=false); updateSelCount(); });
+
+  // ===== タイマー =====
+  let t0=0, elapsed=0, ticker=null, running=false;
+  const fmt = (ms)=>{ const s=Math.floor(ms/1000), m=Math.floor(s/60), ss=s%60, ds=Math.floor((ms%1000)/100); return `${String(m).padStart(2,'0')}:${String(ss).padStart(2,'0')}.${ds}`; };
+  function updateTimer(){ document.getElementById('timer').textContent = fmt(elapsed); }
+  function startTimer(){ if(running) return; running=true; t0=performance.now()-elapsed; ticker=setInterval(()=>{ elapsed=performance.now()-t0; updateTimer(); },100); document.getElementById('pauseBtn').disabled=false; }
+  function stopTimer(){ if(!running) return; running=false; clearInterval(ticker); ticker=null; updateTimer(); }
+  function resetTimer(){ stopTimer(); elapsed=0; updateTimer(); }
+  document.getElementById('pauseBtn').addEventListener('click', ()=> running? stopTimer() : startTimer() );
+
+  // ===== トースト =====
+  let toastEl;
+  function toast(msg){
+    if(toastEl) toastEl.remove();
+    toastEl = document.createElement('div');
+    toastEl.textContent = msg;
+    Object.assign(toastEl.style,{position:'fixed',left:'50%',top:'18px',transform:'translateX(-50%)',background:'#0b1220',border:'1px solid #334155',padding:'10px 14px',borderRadius:'12px',color:'#e5e7eb',boxShadow:'var(--shadow)',zIndex:9999});
+    document.body.appendChild(toastEl);
+    setTimeout(()=> toastEl && toastEl.remove(), 2200);
+  }
+
+  // ===== 出題（テスト→誤答復習） =====
+  let phase='idle', deck=[], idx=-1, flipped=false, wrongs=[];
+  let stats={ok:0, ng:0, seen:0, total:0};
+
+  function setPhase(p){
+    phase=p;
+    document.getElementById('phase').textContent = p==='test'?'テスト中' : p==='review'?'復習（誤答）' : p==='done'?'完了' : '待機中';
+  }
+
+  function getBaseSelection(){
+    const base = SETS[currentSet];
+    const ids = getCheckedIndices();              // 全セットでチェック反映
+    return (ids.length>0 ? ids.map(i=>base[i]) : base);
+  }
+
+  function buildDeck(){
+    const selected = getBaseSelection().map(x=>({...x}));
+    if(mode==='rand20'){
+      return shuffle(selected).slice(0, Math.min(20, selected.length)); // 全セットでランダム20適用
+    }
+    return shuffle(selected);
+  }
+
+  function startTest(){
+    deck = buildDeck(); wrongs=[]; idx=-1; flipped=false;
+    stats={ok:0, ng:0, seen:0, total:deck.length};
+    setPhase('test'); resetTimer(); startTimer(); enableDuringQ(); step();
+  }
+
+  function startReview(){
+    // ★ 1周目のNGを保存 → 次回そのセットを開いたとき自動チェック（全セット）
+    if(wrongs.length>0){
+      const firstPassBacks = Array.from(new Set(wrongs.map(x=>x.back)));
+      saveWrongFirstPass(currentSet, firstPassBacks);
+    }
+
+    if(wrongs.length===0){ return showDone(); }
+    const n = wrongs.length;
+    deck = shuffle(wrongs.map(x=>({...x})));
+    wrongs=[]; idx=-1; flipped=false;
+    stats.seen=0; stats.total=deck.length;
+    setPhase('review'); toast(`テスト終了。誤答 ${n} 件 → 復習ラウンド開始`); step();
+  }
+
+  function showDone(){
+    setPhase('done');
+    els.q.textContent='おつかれさま！';
+    els.a.textContent=`全問クリア（OK ${stats.ok} / NG ${stats.ng}）`;
+    els.card.setAttribute('data-flipped','true');
+    disableAll(); stopTimer(); updateUI(true);
+  }
+
+  function step(){
+    els.card.setAttribute('data-flipped','false'); flipped=false; idx++;
+    if(idx>=deck.length){
+      if(phase==='test'){ return startReview(); }
+      if(phase==='review'){
+        if(wrongs.length===0) return showDone();
+        const n = wrongs.length;
+        deck = shuffle(wrongs.map(x=>({...x}))); wrongs=[]; idx=0;
+        toast(`復習継続：未正解 ${n} 件を再出題`);
+      } else return;
+    }
+    const c = deck[idx]; els.q.textContent=c.front; els.a.textContent=c.back; enableDuringQ(); updateUI();
+  }
+
+  function reveal(){ if(els.reveal.disabled) return; els.card.setAttribute('data-flipped','true'); flipped=true; els.ok.disabled=false; els.ng.disabled=false; }
+  function mark(isOk){
+    if(!flipped) return;
+    const card = deck[idx]; stats.seen++; if(isOk){ stats.ok++; } else { stats.ng++; wrongs.push(card); }
+    updateUI(); setTimeout(step, 120);
+  }
+
+  // ===== UI =====
+  function enableDuringQ(){ els.reveal.disabled=false; els.ok.disabled=true; els.ng.disabled=true; document.getElementById('startBtn').disabled=false; }
+  function disableAll(){ els.reveal.disabled=true; els.ok.disabled=true; els.ng.disabled=true; document.getElementById('startBtn').disabled=false; }
+  function resetAllUI(){
+    phase='idle'; deck=[]; idx=-1; wrongs=[]; stats={ok:0, ng:0, seen:0, total:0};
+    els.q.textContent='上のボタンでセットを選び、「テスト開始」を押してください。';
+    els.a.textContent='—';
+    els.card.setAttribute('data-flipped','false');
+    resetTimer(); disableAll(); updateUI();
+  }
+  function updateUI(done=false){
+    const total=stats.total||0, dispSeen=Math.min(stats.seen+1,total);
+    document.getElementById('count').textContent=`${total===0?0:dispSeen} / ${total}`;
+    document.getElementById('okC').textContent=stats.ok; document.getElementById('ngC').textContent=stats.ng;
+    const ratio= total? Math.round((stats.seen/total)*100):0; document.getElementById('bar').style.width=(done?100:ratio)+'%';
+  }
+
+  // イベント
+  document.getElementById('startBtn').addEventListener('click', startTest);
+  document.getElementById('revealBtn').addEventListener('click', reveal);
+  document.getElementById('okBtn').addEventListener('click', ()=>mark(true));
+  document.getElementById('ngBtn').addEventListener('click', ()=>mark(false));
+  window.addEventListener('keydown', (e)=>{
+    if(e.target.closest('input,textarea')) return;
+    if(e.code==='Space'){ e.preventDefault(); reveal(); }
+    if(e.key.toLowerCase()==='o'){ if(!els.ok.disabled) document.getElementById('okBtn').click(); }
+    if(e.key.toLowerCase()==='x'){ if(!els.ng.disabled) document.getElementById('ngBtn').click(); }
+  });
+
+  // 初期化
+  updateModeUI();
+  resetAllUI();
+})();
+</script>
+</body>
+</html>
